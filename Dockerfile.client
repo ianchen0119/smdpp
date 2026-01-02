@@ -8,5 +8,6 @@ COPY go.mod main.go ./
 # Download dependencies and build
 RUN go mod tidy && go build -o smdpp-client .
 
+# Certificates will be mounted via docker-compose volumes
 # Run the client
 CMD ["./smdpp-client"]

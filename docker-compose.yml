@@ -7,12 +7,39 @@ services:
     ports:
       - "8443:8443"
     volumes:
-      - /home/ubuntu/pysim-repo/smdpp-data:/app/pysim/smdpp-data:ro
+      - ./smdpp-data:/app/pysim/smdpp-data:ro
     working_dir: /app/pysim
     environment:
       - PYTHONPATH=/app/pysim:/app/pyosmocom/src
     networks:
       - esim-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:8443/ || true"]
+      interval: 3s
+      timeout: 5s
+      retries: 5
+      start_period: 3s
+
+  asn1-helper:
+    build:
+      context: .
+      dockerfile: Dockerfile.smdpp
+    container_name: asn1-helper
+    volumes:
+      - ./smdpp-data:/app/pysim/smdpp-data:ro
+      - ./asn1_helper.py:/app/asn1_helper.py:ro
+    working_dir: /app
+    environment:
+      - PYTHONPATH=/app/pysim:/app/pyosmocom/src
+    command: python3 /app/asn1_helper.py
+    networks:
+      - esim-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9999/ || true"]
+      interval: 2s
+      timeout: 3s
+      retries: 5
+      start_period: 2s
 
   client:
     build:
@@ -20,11 +47,18 @@ services:
       dockerfile: Dockerfile.client
     container_name: smdpp-client
     depends_on:
-      - smdpp
+      smdpp:
+        condition: service_healthy
+      asn1-helper:
+        condition: service_healthy
+    volumes:
+      - ./smdpp-data/certs:/app/smdpp-data/certs:ro
     environment:
       - HTTP_TEST_MODE=1
       - SMDP_HOST=smdpp:8443
       - SMDP_ADDRESS=testsmdpplus1.example.com
+      - CERT_DIR=/app/smdpp-data/certs
+      - ASN1_HELPER_URL=http://asn1-helper:9999
     networks:
       - esim-net
 
