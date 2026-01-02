@@ -1,0 +1,58 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    git \
+    swig \
+    libpcsclite-dev \
+    pcscd \
+    build-essential \
+    python3-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Clone pySim repository
+RUN git clone --depth 1 https://github.com/osmocom/pysim.git /app/pysim
+
+# Clone pyosmocom
+RUN git clone --depth 1 https://gitea.osmocom.org/osmocom/pyosmocom.git /app/pyosmocom
+
+# Install Python dependencies from requirements.txt
+RUN pip install --no-cache-dir \
+    klein \
+    twisted \
+    cryptography \
+    pycryptodomex \
+    bidict \
+    "construct>=2.10.70" \
+    pyyaml \
+    termcolor \
+    colorlog \
+    jsonpath-ng \
+    "cmd2>=2.6.2,<3.0" \
+    pytlv \
+    packaging \
+    pyscard \
+    pyserial \
+    requests \
+    git+https://github.com/osmocom/asn1tools \
+    git+https://github.com/hologram-io/smpp.pdu \
+    "smpp.twisted3 @ git+https://github.com/jookies/smpp.twisted"
+
+# Install pyosmocom
+RUN cd /app/pyosmocom && pip install --no-cache-dir --no-build-isolation .
+
+# Patch osmo-smdpp.py to pass in_memory argument
+RUN sed -i 's/use_brainpool=args.brainpool)/use_brainpool=args.brainpool, in_memory=args.in_memory)/' /app/pysim/osmo-smdpp.py
+
+# Set PYTHONPATH
+ENV PYTHONPATH=/app/pysim:/app/pyosmocom/src
+
+# Copy smdpp-data (certificates and profiles)
+# The data will be mounted from host
+
+EXPOSE 8443
+
+# Run SM-DP+ server
+CMD ["python3", "/app/pysim/osmo-smdpp.py", "-H", "0.0.0.0", "-p", "8443", "-s", "-v", "-m"]

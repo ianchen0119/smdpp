@@ -1,0 +1,33 @@
+services:
+  smdpp:
+    build:
+      context: .
+      dockerfile: Dockerfile.smdpp
+    container_name: smdpp-server
+    ports:
+      - "8443:8443"
+    volumes:
+      - /home/ubuntu/pysim-repo/smdpp-data:/app/pysim/smdpp-data:ro
+    working_dir: /app/pysim
+    environment:
+      - PYTHONPATH=/app/pysim:/app/pyosmocom/src
+    networks:
+      - esim-net
+
+  client:
+    build:
+      context: .
+      dockerfile: Dockerfile.client
+    container_name: smdpp-client
+    depends_on:
+      - smdpp
+    environment:
+      - HTTP_TEST_MODE=1
+      - SMDP_HOST=smdpp:8443
+      - SMDP_ADDRESS=testsmdpplus1.example.com
+    networks:
+      - esim-net
+
+networks:
+  esim-net:
+    driver: bridge
